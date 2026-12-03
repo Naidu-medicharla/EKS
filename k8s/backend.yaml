@@ -1,0 +1,51 @@
+# Deployment = "keep 2 copies of the backend running".
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: backend}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}   # never go below 2 during an update
+  template:
+    metadata:
+      labels: {app: backend}                          # the Service finds pods by this label
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: backend
+          image: backend-image                        # real name comes from kustomization.yaml
+          ports:
+            - {name: http, containerPort: 8000}
+          readinessProbe:                             # ready to receive traffic?
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+          livenessProbe:                              # hung? then restart it
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 192Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          lifecycle:
+            preStop:                                  # wait for traffic to move away before stopping
+              exec: {command: ["sleep", "10"]}
+---
+# Service = a fixed name ("backend") in front of the backend pods. Internal only.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  type: ClusterIP
+  selector: {app: backend}
+  ports:
+    - {name: http, port: 8000, targetPort: http}
