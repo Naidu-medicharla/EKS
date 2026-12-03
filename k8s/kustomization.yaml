@@ -13,8 +13,8 @@ labels:
 # The pipeline changes newTag to the Git commit ID on every release.
 images:
   - name: backend-image
-    newName: 783764579167.dkr.ecr.ap-south-1.amazonaws.com/venkat/backend
-    newTag: initial
+    newName: 783764579167.dkr.ecr.ap-south-1.amazonaws.com/checkride/venkat
+    newTag: backend-v1
   - name: frontend-image
-    newName: 783764579167.dkr.ecr.ap-south-1.amazonaws.com/venkat/frontend
-    newTag: initial
+    newName: 783764579167.dkr.ecr.ap-south-1.amazonaws.com/checkride/venkat
+    newTag: frontend-v1
