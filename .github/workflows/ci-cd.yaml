@@ -1,0 +1,87 @@
+name: ci-cd
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}   # adds a "Run workflow" button
+
+concurrency:
+  group: ci-cd-main       # one release at a time
+
+env:
+  AWS_REGION: ap-south-1
+  ROLE_ARN: arn:aws:iam::783764579167:role/eks-checkride-shared-venkat-cicd
+  IMAGE: 783764579167.dkr.ecr.ap-south-1.amazonaws.com/checkride/venkat
+
+permissions:
+  contents: read
+
+jobs:
+  # Job 1: is the code OK?
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Backend tests
+        working-directory: Backend
+        run: |
+          pip install -r requirements-dev.txt
+          python -m unittest discover -s tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Frontend build check
+        working-directory: Frontend
+        run: |
+          npm ci
+          npm run build
+
+  # Job 2: build the two images and push them to ECR
+  build-and-push:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write       # lets GitHub request the OIDC token
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to AWS with OIDC (no access keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Log in to ECR
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push
+        run: |
+          TAG=${GITHUB_SHA::7}
+          docker build -t $IMAGE:backend-$TAG Backend
+          docker build -t $IMAGE:frontend-$TAG Frontend
+          docker push $IMAGE:backend-$TAG
+          docker push $IMAGE:frontend-$TAG
+
+  # Job 3: write the new tags into Git. Argo CD sees this and deploys.
+  update-manifest:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write       # only this job may commit to the repo
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set new image tags
+        working-directory: k8s
+        run: |
+          TAG=${GITHUB_SHA::7}
+          kustomize edit set image backend-image=$IMAGE:backend-$TAG frontend-image=$IMAGE:frontend-$TAG
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add k8s/kustomization.yaml
+          git diff --cached --quiet && exit 0
+          git commit -m "Deploy ${GITHUB_SHA::7}"
+          git pull --rebase
+          git push
