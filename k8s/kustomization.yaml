@@ -2,19 +2,19 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: venkat
 resources:
-  - backend.yaml
-  - frontend.yaml
-  - ingress.yaml
+- backend.yaml
+- frontend.yaml
+- ingress.yaml
 labels:
-  - pairs:
-      Project: eks-checkride
-      Participant: venkat
-    includeTemplates: true
+- includeTemplates: true
+  pairs:
+    Participant: venkat
+    Project: eks-checkride
 # The pipeline changes newTag to the Git commit ID on every release.
 images:
-  - name: backend-image
-    newName: 783764579167.dkr.ecr.ap-south-1.amazonaws.com/checkride/venkat
-    newTag: backend-v1
-  - name: frontend-image
-    newName: 783764579167.dkr.ecr.ap-south-1.amazonaws.com/checkride/venkat
-    newTag: frontend-v1
+- name: backend-image
+  newName: 783764579167.dkr.ecr.ap-south-1.amazonaws.com/checkride/venkat
+  newTag: backend-f0f355e
+- name: frontend-image
+  newName: 783764579167.dkr.ecr.ap-south-1.amazonaws.com/checkride/venkat
+  newTag: frontend-f0f355e
