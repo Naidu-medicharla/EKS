@@ -22,7 +22,10 @@ spec:
           image: backend-image                        # real name comes from kustomization.yaml
           ports:
             - {name: http, containerPort: 8000}
-          readinessProbe:                             # ready to receive traffic?
+          env:
+            - name: EXTERNAL_API_URL                  # the internet service we call
+              value: https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR
+          readinessProbe:                            # ready to receive traffic?
             httpGet: {path: /health, port: http}
             periodSeconds: 5
           livenessProbe:                              # hung? then restart it
