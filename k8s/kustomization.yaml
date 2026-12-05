@@ -14,7 +14,7 @@ labels:
 images:
 - name: backend-image
   newName: 783764579167.dkr.ecr.ap-south-1.amazonaws.com/checkride/venkat
-  newTag: backend-f0f355e
+  newTag: backend-dcd41ed
 - name: frontend-image
   newName: 783764579167.dkr.ecr.ap-south-1.amazonaws.com/checkride/venkat
-  newTag: frontend-f0f355e
+  newTag: frontend-dcd41ed
