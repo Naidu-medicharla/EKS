@@ -1,0 +1,22 @@
+# Scenario 2 only. Apply by hand, delete afterwards. Keep it OUTSIDE k8s/ so Argo CD never deploys it.
+# It carries the label app=backend, so the Service sends it traffic, but nothing listens on port 8000.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: backend-bad
+  namespace: venkat
+  labels: {app: backend, Project: eks-checkride, Participant: venkat}
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: backend
+      image: 783764579167.dkr.ecr.ap-south-1.amazonaws.com/checkride/venkat:backend-v1
+      command: ["sleep", "3600"]        # the app is never started
+      resources:
+        requests: {cpu: 20m, memory: 32Mi}
+        limits: {cpu: 100m, memory: 64Mi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}

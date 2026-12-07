@@ -1,10 +1,21 @@
 server {
     listen 8080;
+    absolute_redirect off;     # redirects stay relative (the load balancer, not nginx, owns the host name)
 
     # The load balancer calls this to check the frontend is alive.
     location = /health {
         default_type application/json;
         return 200 '{"status":"ok"}';
+    }
+
+    # The shared load balancer sends us /venkat/... : /venkat -> /venkat/
+    location = /venkat {
+        return 301 /venkat/;
+    }
+
+    # Take off the /venkat prefix, then handle the rest like a normal request.
+    location /venkat/ {
+        rewrite ^/venkat/(.*)$ /$1 last;
     }
 
     # Pass /api requests to the backend (the job Vite did on your laptop).

@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  // Relative file links, so the page works at "/" and also at "/venkat/".
+  base: './',
   server: {
     port: 5173,
     strictPort: true,

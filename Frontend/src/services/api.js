@@ -5,5 +5,7 @@ async function get(path) {
   return response.json()
 }
 
-export const getOrders = () => get('/api/orders')
-export const getRate = () => get('/api/rate')
+// No leading "/": the address is worked out from the page's own path,
+// so it is /api/orders at "/" and /venkat/api/orders at "/venkat/".
+export const getOrders = () => get('api/orders')
+export const getRate = () => get('api/rate')
