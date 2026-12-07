@@ -1,0 +1,61 @@
+# PostgreSQL inside your namespace. The password is NOT in Git: it comes from the Secret "orders-db",
+# created once by hand:  kubectl create secret generic orders-db --from-literal=password=<password>
+apiVersion: apps/v1
+kind: StatefulSet            # for databases: one pod with a stable name
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70          # the "postgres" user in this image
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: postgres
+          image: public.ecr.aws/docker/library/postgres:16-alpine
+          ports:
+            - {name: db, containerPort: 5432}
+          env:
+            - {name: POSTGRES_DB, value: orders}
+            - {name: POSTGRES_USER, value: orders}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: orders-db, key: password}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          readinessProbe:
+            exec: {command: ["pg_isready", "-U", "orders", "-d", "orders"]}
+            periodSeconds: 5
+          livenessProbe:
+            exec: {command: ["pg_isready", "-U", "orders", "-d", "orders"]}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 300m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+      volumes:
+        - name: data
+          emptyDir: {}         # data is lost if the pod restarts. A real setup would use a persistent volume.
+---
+# Service: the fixed name "postgres" that the backend connects to. Internal only.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  type: ClusterIP
+  selector: {app: postgres}
+  ports:
+    - {name: db, port: 5432, targetPort: db}

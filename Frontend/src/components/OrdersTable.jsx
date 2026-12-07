@@ -1,4 +1,6 @@
-export default function OrdersTable({ orders }) {
+export default function OrdersTable({ orders, onEdit, onDelete }) {
+  if (orders.length === 0) return <p>No orders yet. Add one above.</p>
+
   return (
     <table>
       <thead>
@@ -6,6 +8,7 @@ export default function OrdersTable({ orders }) {
           <th>ID</th>
           <th>Item</th>
           <th>Qty</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -14,6 +17,10 @@ export default function OrdersTable({ orders }) {
             <td>{order.id}</td>
             <td>{order.item}</td>
             <td>{order.qty}</td>
+            <td>
+              <button onClick={() => onEdit(order)}>Edit</button>{' '}
+              <button onClick={() => onDelete(order.id)}>Delete</button>
+            </td>
           </tr>
         ))}
       </tbody>

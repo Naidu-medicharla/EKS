@@ -25,6 +25,11 @@ spec:
           env:
             - name: EXTERNAL_API_URL                  # the internet service we call
               value: https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR
+            - {name: DB_HOST, value: postgres}        # the database is found by its Service name
+            - {name: DB_NAME, value: orders}
+            - {name: DB_USER, value: orders}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: orders-db, key: password}}
           readinessProbe:                            # ready to receive traffic?
             httpGet: {path: /health, port: http}
             periodSeconds: 5

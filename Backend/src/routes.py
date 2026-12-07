@@ -2,31 +2,70 @@
 import logging
 import socket
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 
+import db
 import external
-from data import ORDERS
 
 api = APIRouter()
 log = logging.getLogger("uvicorn.error")  # shows up in "kubectl logs"
 
 
-# "Are you alive?" Later, Kubernetes and the load balancer will call this.
-# It does NOT call the external API: their outage must not mark our pods unhealthy.
+class OrderIn(BaseModel):
+    """What the frontend may send. Bad input is refused with a 422 before it reaches the database."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+    item: str = Field(min_length=1, max_length=100)
+    qty: int = Field(ge=1, le=1000)
+
+
+# "Are you alive?" Kubernetes and the load balancer call this.
+# It checks neither the database nor the external API: their outage must not mark every pod unhealthy.
 @api.get("/health")
 def health():
     return {"status": "ok"}
 
 
-# The real data. The frontend calls this.
+# --- CRUD: Create, Read, Update, Delete ---
+
 @api.get("/api/orders")
-def orders():
-    # served_by = which machine answered. On EKS this shows the pod name.
-    return {"served_by": socket.gethostname(), "orders": ORDERS}
+def list_orders():
+    # served_by = which pod answered. Handy to show load balancing.
+    return {"served_by": socket.gethostname(), "orders": db.list_orders()}
 
 
-# Depends on the internet. If it fails, orders still work.
+@api.post("/api/orders", status_code=201)
+def create_order(order: OrderIn):
+    return db.create_order(order.item, order.qty)
+
+
+@api.get("/api/orders/{order_id}")
+def get_order(order_id: int):
+    found = db.get_order(order_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail="order not found")
+    return found
+
+
+@api.put("/api/orders/{order_id}")
+def update_order(order_id: int, order: OrderIn):
+    updated = db.update_order(order_id, order.item, order.qty)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="order not found")
+    return updated
+
+
+@api.delete("/api/orders/{order_id}", status_code=204)
+def delete_order(order_id: int):
+    if not db.delete_order(order_id):
+        raise HTTPException(status_code=404, detail="order not found")
+    return Response(status_code=204)
+
+
+# --- Depends on the internet. If it fails, orders still work. ---
+
 @api.get("/api/rate")
 def rate():
     try:

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
+import OrderForm from './components/OrderForm.jsx'
 import OrdersTable from './components/OrdersTable.jsx'
-import { getOrders, getRate } from './services/api.js'
+import { createOrder, deleteOrder, getOrders, getRate, updateOrder } from './services/api.js'
 
 export default function App() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [rate, setRate] = useState('loading...')
+  const [editing, setEditing] = useState(null)
 
   const load = useCallback(async () => {
     // The two calls are separate: a slow internet API must not delay the orders.
@@ -27,16 +29,37 @@ export default function App() {
     load()
   }, [load])
 
+  // Runs a change (add, edit, delete), then reloads the list. Returns true if it worked.
+  const change = async (action) => {
+    try {
+      await action()
+      setEditing(null)
+      await load()
+      return true
+    } catch (e) {
+      setError(e.message)
+      return false
+    }
+  }
+
+  const save = (order) =>
+    change(() => (editing ? updateOrder(editing.id, order) : createOrder(order)))
+
   return (
     <main>
       <h1>Orders Portal</h1>
-      <button onClick={load}>Refresh</button>
       <p>1 USD (external API): {rate}</p>
-      {error && <p className="error">Backend call failed: {error}</p>}
+      <OrderForm editing={editing} onSave={save} onCancel={() => setEditing(null)} />
+      <button onClick={load}>Refresh</button>
+      {error && <p className="error">Request failed: {error}</p>}
       {data && (
         <>
           <p className="ok">Backend OK, served by: {data.served_by}</p>
-          <OrdersTable orders={data.orders} />
+          <OrdersTable
+            orders={data.orders}
+            onEdit={setEditing}
+            onDelete={(id) => change(() => deleteOrder(id))}
+          />
         </>
       )}
     </main>
