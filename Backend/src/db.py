@@ -21,7 +21,10 @@ def _connect():
         connect_timeout=3,
         row_factory=dict_row,
     )
-    if not _ready:
+    # The database pod can restart on its own and come back empty, so check that the table still exists.
+    missing = conn.execute("SELECT to_regclass('orders') IS NULL AS missing").fetchone()["missing"]
+    conn.commit()
+    if missing or not _ready:
         _prepare(conn)
         _ready = True
     return conn
