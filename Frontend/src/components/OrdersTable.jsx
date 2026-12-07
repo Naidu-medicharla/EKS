@@ -1,5 +1,5 @@
-export default function OrdersTable({ orders, onEdit, onDelete }) {
-  if (orders.length === 0) return <p>No orders yet. Add one above.</p>
+export default function OrdersTable({ orders, editingId, onEdit, onDelete }) {
+  if (orders.length === 0) return <p className="muted">No orders yet. Add one above.</p>
 
   return (
     <table>
@@ -8,18 +8,22 @@ export default function OrdersTable({ orders, onEdit, onDelete }) {
           <th>ID</th>
           <th>Item</th>
           <th>Qty</th>
-          <th>Actions</th>
+          <th className="actions">Actions</th>
         </tr>
       </thead>
       <tbody>
         {orders.map((order) => (
-          <tr key={order.id}>
-            <td>{order.id}</td>
+          <tr key={order.id} className={order.id === editingId ? 'selected' : ''}>
+            <td className="muted">#{order.id}</td>
             <td>{order.item}</td>
             <td>{order.qty}</td>
-            <td>
-              <button onClick={() => onEdit(order)}>Edit</button>{' '}
-              <button onClick={() => onDelete(order.id)}>Delete</button>
+            <td className="actions">
+              <button className="small" onClick={() => onEdit(order)}>
+                Edit
+              </button>
+              <button className="small danger" onClick={() => onDelete(order.id)}>
+                Delete
+              </button>
             </td>
           </tr>
         ))}

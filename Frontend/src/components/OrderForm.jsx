@@ -20,22 +20,30 @@ export default function OrderForm({ editing, onSave, onCancel }) {
 
   return (
     <form onSubmit={submit}>
-      <input
-        placeholder="Item"
-        value={item}
-        maxLength={100}
-        required
-        onChange={(e) => setItem(e.target.value)}
-      />
-      <input
-        type="number"
-        min="1"
-        max="1000"
-        value={qty}
-        required
-        onChange={(e) => setQty(e.target.value)}
-      />
-      <button type="submit">{editing ? 'Save changes' : 'Add order'}</button>
+      <label className="grow">
+        Item
+        <input
+          placeholder="e.g. Headphones"
+          value={item}
+          maxLength={100}
+          required
+          onChange={(e) => setItem(e.target.value)}
+        />
+      </label>
+      <label>
+        Quantity
+        <input
+          type="number"
+          min="1"
+          max="1000"
+          value={qty}
+          required
+          onChange={(e) => setQty(e.target.value)}
+        />
+      </label>
+      <button type="submit" className="primary">
+        {editing ? 'Save changes' : 'Add order'}
+      </button>
       {editing && (
         <button type="button" onClick={onCancel}>
           Cancel

@@ -6,14 +6,14 @@ import { createOrder, deleteOrder, getOrders, getRate, updateOrder } from './ser
 export default function App() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
-  const [rate, setRate] = useState('loading...')
+  const [rate, setRate] = useState({ value: '...', note: 'loading' })
   const [editing, setEditing] = useState(null)
 
   const load = useCallback(async () => {
     // The two calls are separate: a slow internet API must not delay the orders.
     getRate()
-      .then((r) => setRate(`₹${r.usd_to_inr} (${r.date})`))
-      .catch(() => setRate('unavailable'))
+      .then((r) => setRate({ value: `₹${r.usd_to_inr}`, note: `external API, ${r.date}` }))
+      .catch(() => setRate({ value: '—', note: 'external API unavailable' }))
 
     try {
       setData(await getOrders())
@@ -45,23 +45,74 @@ export default function App() {
   const save = (order) =>
     change(() => (editing ? updateOrder(editing.id, order) : createOrder(order)))
 
+  // The badge in the top bar: which backend pod answered, or that none did.
+  let status = { style: '', text: 'Connecting...' }
+  if (data) status = { style: 'up', text: `Served by ${data.served_by}` }
+  else if (error) status = { style: 'down', text: 'Backend unavailable' }
+
+  const orders = data ? data.orders : []
+  const totalQty = orders.reduce((sum, order) => sum + order.qty, 0)
+
   return (
-    <main>
-      <h1>Orders Portal</h1>
-      <p>1 USD (external API): {rate}</p>
-      <OrderForm editing={editing} onSave={save} onCancel={() => setEditing(null)} />
-      <button onClick={load}>Refresh</button>
-      {error && <p className="error">Request failed: {error}</p>}
-      {data && (
-        <>
-          <p className="ok">Backend OK, served by: {data.served_by}</p>
-          <OrdersTable
-            orders={data.orders}
-            onEdit={setEditing}
-            onDelete={(id) => change(() => deleteOrder(id))}
-          />
-        </>
-      )}
-    </main>
+    <>
+      <header>
+        <div className="header-inner">
+          <div>
+            <h1>Orders Portal</h1>
+            <p>Running on Amazon EKS</p>
+          </div>
+          <span className={`status ${status.style}`}>
+            <span className="dot" />
+            {status.text}
+          </span>
+        </div>
+      </header>
+
+      <main>
+        <section className="stats">
+          <div className="card stat">
+            <span>Total orders</span>
+            <strong>{data ? orders.length : '—'}</strong>
+            <small>from PostgreSQL</small>
+          </div>
+          <div className="card stat">
+            <span>Total quantity</span>
+            <strong>{data ? totalQty : '—'}</strong>
+            <small>items across all orders</small>
+          </div>
+          <div className="card stat">
+            <span>1 USD</span>
+            <strong>{rate.value}</strong>
+            <small>{rate.note}</small>
+          </div>
+        </section>
+
+        {error && <div className="error">Request failed: {error}</div>}
+
+        <section className="card panel">
+          <h2>{editing ? `Edit order #${editing.id}` : 'New order'}</h2>
+          <OrderForm editing={editing} onSave={save} onCancel={() => setEditing(null)} />
+        </section>
+
+        <section className="card panel">
+          <div className="panel-head">
+            <h2>Orders</h2>
+            <button className="small" onClick={load}>
+              Refresh
+            </button>
+          </div>
+          {data ? (
+            <OrdersTable
+              orders={orders}
+              editingId={editing?.id}
+              onEdit={setEditing}
+              onDelete={(id) => change(() => deleteOrder(id))}
+            />
+          ) : (
+            <p className="muted">{error ? 'Orders could not be loaded.' : 'Loading orders...'}</p>
+          )}
+        </section>
+      </main>
+    </>
   )
 }
