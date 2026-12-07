@@ -4,17 +4,20 @@ import { useEffect, useState } from 'react'
 export default function OrderForm({ editing, onSave, onCancel }) {
   const [item, setItem] = useState('')
   const [qty, setQty] = useState(1)
+  const [price, setPrice] = useState('')
 
   useEffect(() => {
     setItem(editing ? editing.item : '')
     setQty(editing ? editing.qty : 1)
+    setPrice(editing ? editing.price_usd : '')
   }, [editing])
 
   const submit = async (event) => {
     event.preventDefault()
-    if (await onSave({ item, qty: Number(qty) })) {
+    if (await onSave({ item, qty: Number(qty), price_usd: Number(price) })) {
       setItem('')
       setQty(1)
+      setPrice('')
     }
   }
 
@@ -39,6 +42,19 @@ export default function OrderForm({ editing, onSave, onCancel }) {
           value={qty}
           required
           onChange={(e) => setQty(e.target.value)}
+        />
+      </label>
+      <label>
+        Price (USD)
+        <input
+          type="number"
+          min="0"
+          max="100000"
+          step="0.01"
+          placeholder="e.g. 25"
+          value={price}
+          required
+          onChange={(e) => setPrice(e.target.value)}
         />
       </label>
       <button type="submit" className="primary">

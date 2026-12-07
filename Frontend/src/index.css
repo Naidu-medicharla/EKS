@@ -89,6 +89,12 @@ main {
   font-size: 28px;
   margin: 4px 0;
 }
+.stat button {
+  margin-top: 8px;
+}
+.table-wrap {
+  overflow-x: auto;
+}
 .panel {
   margin-top: 16px;
   padding: 20px;
@@ -150,6 +156,10 @@ button {
 }
 button:hover {
   background: #eef1f8;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 button.primary {
   background: #3d4fb8;

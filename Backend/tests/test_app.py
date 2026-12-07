@@ -17,7 +17,10 @@ class FakeDB:
     """Stands in for db.py, using a plain Python list."""
 
     def __init__(self):
-        self.rows = [{"id": 1, "item": "Laptop", "qty": 1}, {"id": 2, "item": "Monitor", "qty": 2}]
+        self.rows = [
+            {"id": 1, "item": "Laptop", "qty": 1, "price_usd": 800},
+            {"id": 2, "item": "Monitor", "qty": 2, "price_usd": 150},
+        ]
 
     def list_orders(self):
         return list(self.rows)
@@ -25,15 +28,16 @@ class FakeDB:
     def get_order(self, order_id):
         return next((r for r in self.rows if r["id"] == order_id), None)
 
-    def create_order(self, item, qty):
-        row = {"id": max([r["id"] for r in self.rows], default=0) + 1, "item": item, "qty": qty}
+    def create_order(self, item, qty, price_usd):
+        new_id = max([r["id"] for r in self.rows], default=0) + 1
+        row = {"id": new_id, "item": item, "qty": qty, "price_usd": price_usd}
         self.rows.append(row)
         return row
 
-    def update_order(self, order_id, item, qty):
+    def update_order(self, order_id, item, qty, price_usd):
         row = self.get_order(order_id)
         if row:
-            row.update(item=item, qty=qty)
+            row.update(item=item, qty=qty, price_usd=price_usd)
         return row
 
     def delete_order(self, order_id):
@@ -66,13 +70,19 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(len(response.json()["orders"]), 2)
 
     def test_create(self):
-        response = self.client.post("/api/orders", json={"item": "  Mouse ", "qty": 3})
+        response = self.client.post("/api/orders", json={"item": "  Mouse ", "qty": 3, "price_usd": 19.99})
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.json(), {"id": 3, "item": "Mouse", "qty": 3})
+        self.assertEqual(response.json(), {"id": 3, "item": "Mouse", "qty": 3, "price_usd": 19.99})
         self.assertEqual(len(self.client.get("/api/orders").json()["orders"]), 3)
 
     def test_create_rejects_bad_input(self):
-        for bad in ({"item": "", "qty": 1}, {"item": "Mouse", "qty": 0}, {"item": "Mouse"}):
+        for bad in (
+            {"item": "", "qty": 1},
+            {"item": "Mouse", "qty": 0},
+            {"item": "Mouse"},
+            {"item": "Mouse", "qty": 1, "price_usd": -5},
+            {"item": "Mouse", "qty": 1, "price_usd": 1.999},
+        ):
             self.assertEqual(self.client.post("/api/orders", json=bad).status_code, 422)
 
     def test_read_one_and_missing(self):
@@ -80,8 +90,8 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/orders/99").status_code, 404)
 
     def test_update(self):
-        response = self.client.put("/api/orders/1", json={"item": "Gaming Laptop", "qty": 2})
-        self.assertEqual(response.json(), {"id": 1, "item": "Gaming Laptop", "qty": 2})
+        response = self.client.put("/api/orders/1", json={"item": "Gaming Laptop", "qty": 2, "price_usd": 950})
+        self.assertEqual(response.json(), {"id": 1, "item": "Gaming Laptop", "qty": 2, "price_usd": 950})
         self.assertEqual(self.client.put("/api/orders/99", json={"item": "x", "qty": 1}).status_code, 404)
 
     def test_delete(self):

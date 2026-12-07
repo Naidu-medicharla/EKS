@@ -1,6 +1,7 @@
 """The URLs the backend answers."""
 import logging
 import socket
+from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import JSONResponse
@@ -19,6 +20,7 @@ class OrderIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     item: str = Field(min_length=1, max_length=100)
     qty: int = Field(ge=1, le=1000)
+    price_usd: Decimal = Field(default=Decimal("0"), ge=0, le=100000, decimal_places=2)  # for one unit
 
 
 # "Are you alive?" Kubernetes and the load balancer call this.
@@ -38,7 +40,7 @@ def list_orders():
 
 @api.post("/api/orders", status_code=201)
 def create_order(order: OrderIn):
-    return db.create_order(order.item, order.qty)
+    return db.create_order(order.item, order.qty, order.price_usd)
 
 
 @api.get("/api/orders/{order_id}")
@@ -51,7 +53,7 @@ def get_order(order_id: int):
 
 @api.put("/api/orders/{order_id}")
 def update_order(order_id: int, order: OrderIn):
-    updated = db.update_order(order_id, order.item, order.qty)
+    updated = db.update_order(order_id, order.item, order.qty, order.price_usd)
     if updated is None:
         raise HTTPException(status_code=404, detail="order not found")
     return updated

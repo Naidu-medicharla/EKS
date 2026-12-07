@@ -6,15 +6,24 @@ import { createOrder, deleteOrder, getOrders, getRate, updateOrder } from './ser
 export default function App() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
-  const [rate, setRate] = useState({ value: '...', note: 'loading' })
+  const [rate, setRate] = useState({ value: null, note: 'loading' })
+  const [checking, setChecking] = useState(false)
   const [editing, setEditing] = useState(null)
 
-  const load = useCallback(async () => {
-    // The two calls are separate: a slow internet API must not delay the orders.
-    getRate()
-      .then((r) => setRate({ value: `₹${r.usd_to_inr}`, note: `external API, ${r.date}` }))
-      .catch(() => setRate({ value: '—', note: 'external API unavailable' }))
+  // Browser -> our backend (/api/rate) -> external API on the internet.
+  const refreshRate = useCallback(async () => {
+    setChecking(true)
+    try {
+      const r = await getRate()
+      const time = new Date().toLocaleTimeString()
+      setRate({ value: r.usd_to_inr, note: `rate of ${r.date}, checked ${time}` })
+    } catch {
+      setRate({ value: null, note: 'external API unavailable' })
+    }
+    setChecking(false)
+  }, [])
 
+  const load = useCallback(async () => {
     try {
       setData(await getOrders())
       setError('')
@@ -24,10 +33,11 @@ export default function App() {
     }
   }, [])
 
-  // Load once when the page opens.
+  // Load once when the page opens. The two calls are separate: a slow internet API must not delay the orders.
   useEffect(() => {
     load()
-  }, [load])
+    refreshRate()
+  }, [load, refreshRate])
 
   // Runs a change (add, edit, delete), then reloads the list. Returns true if it worked.
   const change = async (action) => {
@@ -82,8 +92,11 @@ export default function App() {
           </div>
           <div className="card stat">
             <span>1 USD</span>
-            <strong>{rate.value}</strong>
+            <strong>{rate.value === null ? '—' : `₹${rate.value}`}</strong>
             <small>{rate.note}</small>
+            <button className="small" onClick={refreshRate} disabled={checking}>
+              {checking ? 'Checking...' : 'Refresh rate'}
+            </button>
           </div>
         </section>
 
@@ -104,6 +117,7 @@ export default function App() {
           {data ? (
             <OrdersTable
               orders={orders}
+              rate={rate.value}
               editingId={editing?.id}
               onEdit={setEditing}
               onDelete={(id) => change(() => deleteOrder(id))}

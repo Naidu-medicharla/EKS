@@ -4,7 +4,8 @@ import os
 import psycopg
 from psycopg.rows import dict_row
 
-SEED = [("Laptop", 1), ("Monitor", 2), ("Keyboard", 5)]
+SEED = [("Laptop", 1, 800), ("Monitor", 2, 150), ("Keyboard", 5, 25)]  # item, qty, unit price in USD
+COLUMNS = "id, item, qty, price_usd"
 _ready = False
 
 
@@ -36,33 +37,37 @@ def _prepare(conn):
                    item TEXT    NOT NULL,
                    qty  INTEGER NOT NULL CHECK (qty > 0))"""
         )
+        # A table made by the previous version has no price yet. Adding a column with a default keeps
+        # the existing rows, and the old pods keep working while the rolling update is in progress.
+        conn.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS price_usd NUMERIC(10,2) NOT NULL DEFAULT 0")
         if conn.execute("SELECT count(*) AS n FROM orders").fetchone()["n"] == 0:
-            for item, qty in SEED:
-                conn.execute("INSERT INTO orders (item, qty) VALUES (%s, %s)", (item, qty))
+            for row in SEED:
+                conn.execute("INSERT INTO orders (item, qty, price_usd) VALUES (%s, %s, %s)", row)
 
 
 def list_orders():
     with _connect() as conn:
-        return conn.execute("SELECT id, item, qty FROM orders ORDER BY id").fetchall()
+        return conn.execute(f"SELECT {COLUMNS} FROM orders ORDER BY id").fetchall()
 
 
 def get_order(order_id):
     with _connect() as conn:
-        return conn.execute("SELECT id, item, qty FROM orders WHERE id = %s", (order_id,)).fetchone()
+        return conn.execute(f"SELECT {COLUMNS} FROM orders WHERE id = %s", (order_id,)).fetchone()
 
 
-def create_order(item, qty):
+def create_order(item, qty, price_usd):
     with _connect() as conn:
         return conn.execute(
-            "INSERT INTO orders (item, qty) VALUES (%s, %s) RETURNING id, item, qty", (item, qty)
+            f"INSERT INTO orders (item, qty, price_usd) VALUES (%s, %s, %s) RETURNING {COLUMNS}",
+            (item, qty, price_usd),
         ).fetchone()
 
 
-def update_order(order_id, item, qty):
+def update_order(order_id, item, qty, price_usd):
     with _connect() as conn:
         return conn.execute(
-            "UPDATE orders SET item = %s, qty = %s WHERE id = %s RETURNING id, item, qty",
-            (item, qty, order_id),
+            f"UPDATE orders SET item = %s, qty = %s, price_usd = %s WHERE id = %s RETURNING {COLUMNS}",
+            (item, qty, price_usd, order_id),
         ).fetchone()
 
 
